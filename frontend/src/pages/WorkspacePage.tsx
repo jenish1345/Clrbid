@@ -1,40 +1,41 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Bookmark,
+  ArrowRight,
+  Briefcase,
   CalendarClock,
   Download,
   FileSpreadsheet,
   FolderPlus,
-  StickyNote,
+  Kanban,
+  List,
   Trash2,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { formatDate, formatRelativeDeadline } from '../lib/format';
 import type { SavedTender, TenderList } from '../types';
-import { Button, Card, EmptyState, Skeleton, StatusBadge, cn } from '../components/ui/Primitives';
+import { Button, Card, EmptyState, SectionLabel, Skeleton, StatusBadge, cn } from '../components/ui/Primitives';
 
 interface WorkspacePageProps {
-  onSelectTender: (id: number) => void;
-  onExplore: () => void;
   onSavedChanged: () => void;
   onToast: (title: string, description?: string, tone?: 'info' | 'success' | 'error') => void;
 }
 
-const APP_STATUSES = [
+const PIPELINE_STAGES = [
   { value: 'saved', label: 'Saved' },
   { value: 'reviewing', label: 'Reviewing' },
   { value: 'preparing_bid', label: 'Preparing Bid' },
   { value: 'submitted', label: 'Submitted' },
   { value: 'won', label: 'Won' },
-  { value: 'dropped', label: 'Dropped' },
 ];
 
-export function WorkspacePage({ onSelectTender, onExplore, onSavedChanged, onToast }: WorkspacePageProps) {
+export function WorkspacePage({ onSavedChanged, onToast }: WorkspacePageProps) {
+  const navigate = useNavigate();
   const [saved, setSaved] = useState<SavedTender[]>([]);
   const [lists, setLists] = useState<TenderList[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedList, setSelectedList] = useState<number | 'all'>('all');
-  const [statusFilter, setStatusFilter] = useState<string>('');
+  const [layoutMode, setLayoutMode] = useState<'board' | 'table'>('board');
   const [newListName, setNewListName] = useState('');
   const [creatingList, setCreatingList] = useState(false);
 
@@ -45,7 +46,7 @@ export function WorkspacePage({ onSelectTender, onExplore, onSavedChanged, onToa
         setSaved(s);
         setLists(l);
       })
-      .catch((err) => onToast('Failed to load workspace', err.message, 'error'))
+      .catch((err) => onToast('Failed to load pipeline', err.message, 'error'))
       .finally(() => setLoading(false));
   };
 
@@ -61,7 +62,7 @@ export function WorkspacePage({ onSelectTender, onExplore, onSavedChanged, onToa
       await api.createTenderList({ name: newListName.trim() });
       setNewListName('');
       loadWorkspace();
-      onToast('Tender list created', newListName.trim(), 'success');
+      onToast('List created', newListName.trim(), 'success');
     } catch (err: any) {
       onToast('Could not create list', err.message, 'error');
     } finally {
@@ -70,12 +71,12 @@ export function WorkspacePage({ onSelectTender, onExplore, onSavedChanged, onToa
   };
 
   const handleDeleteList = async (id: number, name: string) => {
-    if (!window.confirm(`Delete personal list "${name}"? Saved tenders inside will remain saved.`)) return;
+    if (!window.confirm(`Delete personal list "${name}"? Saved tenders inside remain in your pipeline.`)) return;
     try {
       await api.deleteTenderList(id);
       if (selectedList === id) setSelectedList('all');
       loadWorkspace();
-      onToast('List deleted', name);
+      onToast('List removed', name);
     } catch (err: any) {
       onToast('Delete failed', err.message, 'error');
     }
@@ -85,7 +86,7 @@ export function WorkspacePage({ onSelectTender, onExplore, onSavedChanged, onToa
     try {
       await api.updateSavedTender(tenderDbId, { application_status: status });
       setSaved((prev) => prev.map((s) => (s.tender_db_id === tenderDbId ? { ...s, application_status: status } : s)));
-      onToast('Application status updated', status.replace('_', ' '), 'success');
+      onToast('Stage updated', status.replace('_', ' '), 'success');
     } catch (err: any) {
       onToast('Update failed', err.message, 'error');
     }
@@ -96,244 +97,275 @@ export function WorkspacePage({ onSelectTender, onExplore, onSavedChanged, onToa
       await api.unsaveTender(tenderDbId);
       setSaved((prev) => prev.filter((s) => s.tender_db_id !== tenderDbId));
       onSavedChanged();
-      onToast('Removed from Saved Tenders', tid);
+      onToast('Removed from pipeline', tid);
     } catch (err: any) {
-      onToast('Could not remove', err.message, 'error');
+      onToast('Remove failed', err.message, 'error');
     }
   };
 
-  const filtered = saved.filter((s) => {
-    if (selectedList !== 'all' && s.list_id !== selectedList) return false;
-    if (statusFilter && s.application_status !== statusFilter) return false;
-    return true;
-  });
+  const filtered = saved.filter((s) => selectedList === 'all' || s.list_id === selectedList);
 
   const handleExportSaved = (fmt: 'csv' | 'xlsx') => {
     if (filtered.length === 0) return;
     const ids = filtered.map((s) => s.tender_db_id).join(',');
     window.open(api.getExportUrl(fmt, { ids }), '_blank');
-    onToast(`Exporting ${filtered.length} saved tender(s) to ${fmt.toUpperCase()}`, undefined, 'success');
+    onToast(`Exporting ${filtered.length} pipeline item(s) to ${fmt.toUpperCase()}`, undefined, 'success');
   };
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pb-4 border-b border-[#E3E0D7] dark:border-[#22252D]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            Saved Tenders &amp; Bid Workspace
+          <SectionLabel>Opportunity Management · Multi-Stage Pipeline</SectionLabel>
+          <h1 className="mt-1 font-editorial text-[28px] font-medium leading-tight text-[#141517] dark:text-[#F3F2EE]">
+            Bid Pipeline
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Organise shortlisted opportunities into lists, track bid preparation stages, notes, and deadline reminders
-          </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-[#E3E0D7] bg-white p-0.5 dark:border-[#252830] dark:bg-[#111317]">
+            <button
+              onClick={() => setLayoutMode('board')}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium cursor-pointer',
+                layoutMode === 'board' ? 'bg-[#0F4C3A] text-[#F6F5F1]' : 'text-[#5C5F66]'
+              )}
+            >
+              <Kanban className="h-3.5 w-3.5" />
+              Board
+            </button>
+            <button
+              onClick={() => setLayoutMode('table')}
+              className={cn(
+                'inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium cursor-pointer',
+                layoutMode === 'table' ? 'bg-[#0F4C3A] text-[#F6F5F1]' : 'text-[#5C5F66]'
+              )}
+            >
+              <List className="h-3.5 w-3.5" />
+              Ledger
+            </button>
+          </div>
           <Button variant="secondary" size="sm" disabled={filtered.length === 0} onClick={() => handleExportSaved('csv')}>
-            <Download className="h-3.5 w-3.5" />
-            Export CSV
+            <Download className="h-3.5 w-3.5" /> CSV
           </Button>
           <Button variant="secondary" size="sm" disabled={filtered.length === 0} onClick={() => handleExportSaved('xlsx')}>
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            Export Excel
+            <FileSpreadsheet className="h-3.5 w-3.5 text-[#0F4C3A] dark:text-emerald-400" /> Excel
           </Button>
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-4 gap-4 items-start">
-        {/* Left: Personal Lists */}
-        <Card className="p-4 space-y-4">
-          <div>
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Personal Lists</h2>
-            <div className="space-y-1">
-              <button
-                onClick={() => setSelectedList('all')}
-                className={cn(
-                  'w-full flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium cursor-pointer',
-                  selectedList === 'all'
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
-                    : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                )}
-              >
-                <span>All Saved Tenders</span>
-                <span className="tabular-nums">{saved.length}</span>
-              </button>
-              {lists.map((l) => (
-                <div
-                  key={l.id}
-                  className={cn(
-                    'flex items-center justify-between rounded-lg px-3 py-2 text-xs font-medium group',
-                    selectedList === l.id
-                      ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  )}
-                >
-                  <button
-                    onClick={() => setSelectedList(l.id)}
-                    className="flex-1 flex items-center gap-2 text-left truncate cursor-pointer"
-                  >
-                    <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: l.color }} />
-                    <span className="truncate">{l.name}</span>
-                  </button>
-                  <div className="flex items-center gap-1.5 ml-2">
-                    <span className="tabular-nums text-[11px] opacity-70">{l.item_count}</span>
-                    <button
-                      onClick={() => handleDeleteList(l.id, l.name)}
-                      className="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-600 cursor-pointer"
-                      title="Delete list"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <form onSubmit={handleCreateList} className="border-t border-slate-100 pt-3 dark:border-slate-800 space-y-2">
-            <label className="block text-[11px] font-medium text-slate-500">Create New List</label>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                value={newListName}
-                onChange={(e) => setNewListName(e.target.value)}
-                placeholder="e.g. Smart Cities 2027"
-                className="flex-1 h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
-              />
-              <Button type="submit" variant="secondary" size="sm" disabled={creatingList || !newListName.trim()}>
-                <FolderPlus className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </form>
-        </Card>
-
-        {/* Right: Saved Items */}
-        <div className="lg:col-span-3 space-y-3">
-          {/* Pipeline Status Filter Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => setStatusFilter('')}
+      {/* Personal Lists Bar + Create Inline */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={() => setSelectedList('all')}
+            className={cn(
+              'rounded-md border px-3 py-1 text-xs font-medium cursor-pointer transition-colors',
+              selectedList === 'all'
+                ? 'border-[#0F4C3A] bg-[#0F4C3A] text-[#F6F5F1]'
+                : 'border-[#E3E0D7] bg-white text-[#5C5F66] hover:text-[#141517] dark:border-[#262932] dark:bg-[#111317] dark:text-[#9A9EA8]'
+            )}
+          >
+            All Opportunities ({saved.length})
+          </button>
+          {lists.map((l) => (
+            <div
+              key={l.id}
               className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium cursor-pointer',
-                statusFilter === ''
-                  ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
-                  : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium',
+                selectedList === l.id
+                  ? 'border-[#0F4C3A] bg-[#EAF3F0] text-[#0F4C3A] dark:bg-[#142C24] dark:text-emerald-300'
+                  : 'border-[#E3E0D7] bg-white text-[#5C5F66] dark:border-[#262932] dark:bg-[#111317] dark:text-[#9A9EA8]'
               )}
             >
-              All Stages ({saved.length})
-            </button>
-            {APP_STATUSES.map((st) => {
-              const cnt = saved.filter((s) => s.application_status === st.value).length;
-              return (
-                <button
-                  key={st.value}
-                  onClick={() => setStatusFilter(st.value)}
-                  className={cn(
-                    'rounded-full border px-3 py-1 text-xs font-medium cursor-pointer',
-                    statusFilter === st.value
-                      ? 'border-blue-600 bg-blue-600 text-white'
-                      : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                  )}
-                >
-                  {st.label} ({cnt})
-                </button>
-              );
-            })}
-          </div>
+              <button onClick={() => setSelectedList(l.id)} className="cursor-pointer">
+                {l.name} ({l.item_count})
+              </button>
+              <button
+                onClick={() => handleDeleteList(l.id, l.name)}
+                className="text-[#888B93] hover:text-rose-600 cursor-pointer"
+                title="Delete list"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          ))}
+        </div>
 
-          {loading ? (
-            <Card className="p-4 space-y-3">
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </Card>
-          ) : filtered.length === 0 ? (
-            <Card>
-              <EmptyState
-                icon={<Bookmark className="h-5 w-5" />}
-                title="No saved tenders in this view"
-                description="Bookmark active tenders from Explore Tenders to track bid preparation status, notes, and deadline reminders."
-                action={
-                  <Button variant="primary" size="sm" onClick={onExplore}>
-                    Browse Active Tenders
-                  </Button>
-                }
-              />
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              {filtered.map((item) => (
-                <Card
-                  key={item.id}
-                  className="p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1 cursor-pointer" onClick={() => onSelectTender(item.tender_db_id)}>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-[11px] text-blue-600 dark:text-blue-400">
+        <form onSubmit={handleCreateList} className="flex items-center gap-1.5">
+          <input
+            aria-label="New list name"
+            type="text"
+            value={newListName}
+            onChange={(e) => setNewListName(e.target.value)}
+            placeholder="New list name…"
+            className="h-7.5 w-44 rounded-md border border-[#E3E0D7] bg-white px-2.5 text-xs dark:border-[#262932] dark:bg-[#111317]"
+          />
+          <Button type="submit" variant="secondary" size="sm" disabled={creatingList || !newListName.trim()}>
+            <FolderPlus className="h-3.5 w-3.5" />
+            Add List
+          </Button>
+        </form>
+      </div>
+
+      {/* Main Content */}
+      {loading ? (
+        <div className="grid md:grid-cols-5 gap-4">
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} className="h-64" />
+          ))}
+        </div>
+      ) : filtered.length === 0 ? (
+        <Card>
+          <EmptyState
+            icon={<Briefcase className="h-5 w-5" />}
+            title="Your Bid Pipeline is empty"
+            description="Save active tenders from Explore Tenders to advance them across Reviewing, Preparing Bid, Submitted, and Won."
+            action={
+              <Button variant="primary" size="sm" onClick={() => navigate('/explore?status=open')}>
+                Explore Active Tenders
+              </Button>
+            }
+          />
+        </Card>
+      ) : layoutMode === 'board' ? (
+        <div className="grid md:grid-cols-3 xl:grid-cols-5 gap-3.5 items-start">
+          {PIPELINE_STAGES.map((stage, stageIdx) => {
+            const colItems = filtered.filter((s) => s.application_status === stage.value);
+            const nextStage = PIPELINE_STAGES[stageIdx + 1];
+            return (
+              <div
+                key={stage.value}
+                className="rounded-lg border border-[#E3E0D7] bg-[#FBFBF9] dark:border-[#22252D] dark:bg-[#0E1014] overflow-hidden"
+              >
+                <div className="flex items-center justify-between px-3 py-2.5 border-b border-[#E3E0D7] dark:border-[#22252D]">
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5C5F66] dark:text-[#9A9EA8]">
+                    {stage.label}
+                  </span>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[#0F4C3A] dark:text-emerald-400">
+                    {colItems.length}
+                  </span>
+                </div>
+                <div className="p-2.5 space-y-2.5 min-h-[160px]">
+                  {colItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="rounded-md border border-[#E3E0D7] bg-white p-3 space-y-2 hover:border-[#CECAC0] dark:border-[#252830] dark:bg-[#14171D] transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="font-mono text-[10px] font-medium text-[#0F4C3A] dark:text-emerald-400 truncate">
+                          {item.tender.tender_id}
+                        </span>
+                        <button
+                          onClick={() => handleRemoveSaved(item.tender_db_id, item.tender.tender_id)}
+                          className="text-[#888B93] hover:text-rose-600 cursor-pointer"
+                          title="Remove"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => navigate(`/tenders/${item.tender_db_id}`)}
+                        className="text-left text-xs font-medium text-[#141517] hover:text-[#0F4C3A] dark:text-[#F3F2EE] dark:hover:text-emerald-400 line-clamp-2 leading-snug cursor-pointer"
+                      >
+                        {item.tender.title}
+                      </button>
+                      <div className="text-[11px] text-[#888B93] truncate">{item.tender.organisation}</div>
+                      <div className="flex items-center justify-between text-[10px] font-mono pt-1 border-t border-[#EFEDE7] dark:border-[#1F222A]">
+                        <span className="text-[#B45309] dark:text-amber-400">
+                          {formatRelativeDeadline(item.tender.closing_date)}
+                        </span>
+                        {nextStage && (
+                          <button
+                            onClick={() => handleStatusChange(item.tender_db_id, nextStage.value)}
+                            className="inline-flex items-center gap-0.5 text-[#0F4C3A] hover:underline dark:text-emerald-400 cursor-pointer"
+                            title={`Advance to ${nextStage.label}`}
+                          >
+                            {nextStage.label}
+                            <ArrowRight className="h-2.5 w-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-[#E3E0D7] bg-[#FBFBF9] text-[10px] font-semibold uppercase tracking-[0.07em] text-[#888B93] dark:border-[#22252D] dark:bg-[#14161B]">
+                <tr>
+                  <th className="px-4 py-2.5">Tender / ID</th>
+                  <th className="px-4 py-2.5">Agency</th>
+                  <th className="px-4 py-2.5">Closing</th>
+                  <th className="px-4 py-2.5">Reminder / Notes</th>
+                  <th className="px-4 py-2.5">Stage</th>
+                  <th className="px-4 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EFEDE7] dark:divide-[#1D2027]">
+                {filtered.map((item) => (
+                  <tr key={item.id} className="hover:bg-[#FBFBF9] dark:hover:bg-[#15181E]">
+                    <td
+                      onClick={() => navigate(`/tenders/${item.tender_db_id}`)}
+                      className="px-4 py-3 max-w-sm cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] text-[#0F4C3A] dark:text-emerald-400">
                           {item.tender.tender_id}
                         </span>
                         <StatusBadge status={item.tender.status} />
-                        {item.list_name && (
-                          <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            {item.list_name}
-                          </span>
-                        )}
                       </div>
-                      <h3 className="mt-1.5 text-sm font-semibold text-slate-900 dark:text-white leading-snug">
+                      <div className="mt-0.5 font-medium text-[#141517] dark:text-[#F3F2EE] line-clamp-1">
                         {item.tender.title}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {item.tender.organisation} · {item.tender.state} · Closes{' '}
-                        <strong className="text-slate-700 dark:text-slate-200">
-                          {formatDate(item.tender.closing_date)}
-                        </strong>{' '}
-                        ({formatRelativeDeadline(item.tender.closing_date)})
-                      </p>
-
-                      {(item.notes || item.reminder_date) && (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300">
-                          {item.reminder_date && (
-                            <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
-                              <CalendarClock className="h-3 w-3" />
-                              Reminder: {item.reminder_date}
-                            </span>
-                          )}
-                          {item.notes && (
-                            <span className="inline-flex items-center gap-1 truncate max-w-md">
-                              <StickyNote className="h-3 w-3 text-slate-400 shrink-0" />
-                              <span className="truncate">{item.notes}</span>
-                            </span>
-                          )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-[#5C5F66] dark:text-[#9A9EA8] max-w-[180px] truncate">
+                      {item.tender.organisation}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[11px] whitespace-nowrap">
+                      {formatDate(item.tender.closing_date)}
+                    </td>
+                    <td className="px-4 py-3 max-w-[200px]">
+                      {item.reminder_date && (
+                        <div className="inline-flex items-center gap-1 font-mono text-[10px] text-[#B45309]">
+                          <CalendarClock className="h-3 w-3" /> {item.reminder_date}
                         </div>
                       )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
+                      {item.notes && <div className="text-[11px] text-[#5C5F66] truncate">{item.notes}</div>}
+                    </td>
+                    <td className="px-4 py-3">
                       <select
                         value={item.application_status}
                         onChange={(e) => handleStatusChange(item.tender_db_id, e.target.value)}
-                        className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+                        className="h-7.5 rounded border border-[#E3E0D7] bg-white px-2 text-xs dark:border-[#262932] dark:bg-[#16191F]"
                       >
-                        {APP_STATUSES.map((st) => (
-                          <option key={st.value} value={st.value}>
-                            {st.label}
-                          </option>
+                        {PIPELINE_STAGES.map((st) => (
+                          <option key={st.value} value={st.value}>{st.label}</option>
                         ))}
                       </select>
+                    </td>
+                    <td className="px-4 py-3 text-right">
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => handleRemoveSaved(item.tender_db_id, item.tender.tender_id)}
-                        title="Remove from saved"
+                        title="Remove"
                       >
-                        <Trash2 className="h-4 w-4 text-slate-400 hover:text-rose-600" />
+                        <Trash2 className="h-3.5 w-3.5 text-[#888B93] hover:text-rose-600" />
                       </Button>
-                    </div>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

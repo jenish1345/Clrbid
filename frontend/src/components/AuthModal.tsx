@@ -40,8 +40,8 @@ export function AuthModal({
       setAuthToken(res.access_token);
       onAuthChanged();
       onToast(
-        mode === 'register' ? 'Account created & signed in' : 'Signed in',
-        `Workspace scoped to ${res.user.email}`,
+        mode === 'register' ? 'Account created' : 'Signed in',
+        `Workspace isolated for ${res.user.email}`,
         'success'
       );
       onClose();
@@ -55,22 +55,22 @@ export function AuthModal({
   const handleSignOut = () => {
     setAuthToken(null);
     onAuthChanged();
-    onToast('Signed out', 'Switched back to Demo Analyst workspace');
+    onToast('Signed out', 'Returned to Demo Analyst session');
     onClose();
   };
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-      <div className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative z-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-[#0D1320]">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-blue-600">
+      <div className="fixed inset-0 bg-black/35" onClick={onClose} />
+      <div className="relative z-10 w-full max-w-md rounded-lg border border-[#E3E0D7] bg-white p-5 shadow-2xl dark:border-[#2A2E37] dark:bg-[#111317]">
+        <div className="flex items-center justify-between pb-4 border-b border-[#E3E0D7] dark:border-[#22252D]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0F4C3A] text-[#F6F5F1]">
               <UserCheck className="h-4 w-4" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Workspace Account</h2>
-              <p className="text-[11px] text-slate-500">Multi-tenant JWT workspace isolation</p>
+              <h2 className="text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">Clrbid Account</h2>
+              <p className="text-[11px] text-[#888B93]">Isolated JWT workspace for pipelines &amp; alerts</p>
             </div>
           </div>
           <Button variant="ghost" size="icon" onClick={onClose}>
@@ -79,13 +79,13 @@ export function AuthModal({
         </div>
 
         {currentUser && (
-          <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/60">
+          <div className="my-4 rounded-md border border-[#E3E0D7] bg-[#FBFBF9] p-3 text-xs dark:border-[#252830] dark:bg-[#16191F]">
             <div className="flex items-center justify-between">
               <div>
-                <div className="font-semibold text-slate-900 dark:text-white">{currentUser.full_name}</div>
-                <div className="text-slate-500">{currentUser.email}</div>
+                <div className="font-semibold text-[#141517] dark:text-[#F3F2EE]">{currentUser.full_name}</div>
+                <div className="text-[#5C5F66] dark:text-[#9A9EA8]">{currentUser.email}</div>
               </div>
-              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="rounded border border-[#C2DFD5] bg-[#EAF3F0] px-2 py-0.5 text-[10px] font-medium text-[#0F4C3A] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                 {isAuthenticated ? 'JWT Active' : 'Demo Session'}
               </span>
             </div>
@@ -98,37 +98,33 @@ export function AuthModal({
           </div>
         )}
 
-        <div className="flex gap-1 rounded-lg bg-slate-100 p-1 mb-4 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={() => setMode('login')}
-            className={`flex-1 rounded-md py-1.5 text-xs font-medium cursor-pointer ${
-              mode === 'login' ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white' : 'text-slate-500'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setEmail('');
-              setPassword('');
-            }}
-            className={`flex-1 rounded-md py-1.5 text-xs font-medium cursor-pointer ${
-              mode === 'register'
-                ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-800 dark:text-white'
-                : 'text-slate-500'
-            }`}
-          >
-            Create Account
-          </button>
+        <div className="flex border-b border-[#E3E0D7] dark:border-[#22252D] mb-4">
+          {(['login', 'register'] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => {
+                setMode(tab);
+                if (tab === 'register') {
+                  setEmail('');
+                  setPassword('');
+                }
+              }}
+              className={`flex-1 pb-2 text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                mode === tab
+                  ? 'border-[#0F4C3A] text-[#0F4C3A] dark:border-emerald-400 dark:text-emerald-400'
+                  : 'border-transparent text-[#888B93] hover:text-[#141517]'
+              }`}
+            >
+              {tab === 'login' ? 'Sign In' : 'Create Account'}
+            </button>
+          ))}
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3 text-xs">
           {mode === 'register' && (
             <div>
-              <label htmlFor="auth-name" className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+              <label htmlFor="auth-name" className="block font-medium text-[#5C5F66] dark:text-[#9A9EA8] mb-1">
                 Full Name
               </label>
               <input
@@ -138,13 +134,13 @@ export function AuthModal({
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Priya Sharma"
-                className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
+                className="w-full h-9 rounded-md border border-[#E3E0D7] bg-white px-3 dark:border-[#2A2E37] dark:bg-[#16191F]"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="auth-email" className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+            <label htmlFor="auth-email" className="block font-medium text-[#5C5F66] dark:text-[#9A9EA8] mb-1">
               Work Email
             </label>
             <input
@@ -154,12 +150,12 @@ export function AuthModal({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
-              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
+              className="w-full h-9 rounded-md border border-[#E3E0D7] bg-white px-3 dark:border-[#2A2E37] dark:bg-[#16191F]"
             />
           </div>
 
           <div>
-            <label htmlFor="auth-password" className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+            <label htmlFor="auth-password" className="block font-medium text-[#5C5F66] dark:text-[#9A9EA8] mb-1">
               Password
             </label>
             <input
@@ -170,13 +166,13 @@ export function AuthModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimum 6 characters"
-              className="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 dark:border-slate-700 dark:bg-slate-900"
+              className="w-full h-9 rounded-md border border-[#E3E0D7] bg-white px-3 dark:border-[#2A2E37] dark:bg-[#16191F]"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-            <span>Each account has isolated saved tenders, lists, alerts, and business profile.</span>
+          <div className="flex items-center gap-1.5 text-[11px] text-[#888B93]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#0F4C3A] dark:text-emerald-400 shrink-0" />
+            <span>Every account maintains its own saved tenders, pipeline stages, and alert rules.</span>
           </div>
 
           <Button type="submit" variant="primary" size="md" className="w-full" disabled={submitting}>

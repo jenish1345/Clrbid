@@ -22,4 +22,4 @@ dist/
 *.log
 .vscode/
 .idea/
-*.tsbuildinfo
+

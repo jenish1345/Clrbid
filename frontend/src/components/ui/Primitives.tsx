@@ -7,11 +7,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
+/**
+ * Architectural surface: crisp 1px stone border, restrained radius (8px), zero heavy drop shadows.
+ */
 export function Card({ className, children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        'rounded-2xl border border-[#DCE6F4] bg-white shadow-[0_6px_24px_-14px_rgba(0,32,70,0.12)] transition-all duration-200 dark:border-slate-800/90 dark:bg-[#0F172A] dark:shadow-none',
+        'rounded-lg border border-[#E3E0D7] bg-white dark:border-[#22252D] dark:bg-[#111317]',
         className
       )}
       {...props}
@@ -32,24 +35,24 @@ export function Button({
 }) {
   const variants = {
     primary:
-      'bg-[#002046] text-white hover:bg-[#0D2E5C] active:scale-[0.985] border border-[#002046] shadow-[0_2px_8px_-2px_rgba(0,32,70,0.35)] dark:bg-[#2563EB] dark:border-[#2563EB] dark:hover:bg-blue-500 disabled:opacity-50',
+      'bg-[#0F4C3A] text-[#F6F5F1] hover:bg-[#0B3A2C] active:translate-y-px border border-[#0F4C3A] dark:bg-[#1B6B53] dark:border-[#1B6B53] dark:hover:bg-[#155743] disabled:opacity-45',
     secondary:
-      'bg-white text-[#0D1B33] hover:bg-[#F3F7FC] hover:border-[#BFD3EE] active:scale-[0.985] border border-[#DCE6F4] shadow-[0_1px_2px_rgba(0,32,70,0.04)] dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 disabled:opacity-50',
+      'bg-white text-[#141517] hover:bg-[#F6F5F1] hover:border-[#CECAC0] active:translate-y-px border border-[#E3E0D7] dark:bg-[#16191F] dark:text-[#F3F2EE] dark:border-[#2A2E37] dark:hover:bg-[#1D2129] disabled:opacity-45',
     ghost:
-      'bg-transparent text-[#243A61] hover:bg-[#EAF2FB] hover:text-[#002046] dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white disabled:opacity-50',
+      'bg-transparent text-[#5C5F66] hover:bg-[#EFEDE7] hover:text-[#141517] dark:text-[#9A9EA8] dark:hover:bg-[#1C1F26] dark:hover:text-[#F3F2EE] disabled:opacity-45',
     danger:
-      'bg-rose-600 text-white hover:bg-rose-700 border border-rose-600 disabled:opacity-50',
+      'bg-[#B91C1C] text-white hover:bg-[#991B1B] border border-[#B91C1C] disabled:opacity-45',
   };
   const sizes = {
-    sm: 'h-8 px-3 text-xs font-medium rounded-xl gap-1.5',
-    md: 'h-9.5 px-4 text-sm font-medium rounded-xl gap-2',
-    icon: 'h-8.5 w-8.5 rounded-xl justify-center',
+    sm: 'h-7.5 px-2.5 text-xs font-medium rounded-md gap-1.5',
+    md: 'h-9 px-3.5 text-xs font-medium rounded-md gap-2',
+    icon: 'h-7.5 w-7.5 rounded-md justify-center',
   };
 
   return (
     <button
       className={cn(
-        'inline-flex items-center justify-center transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#002046]/30',
+        'inline-flex items-center justify-center transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F4C3A]/35',
         variants[variant],
         sizes[size],
         className
@@ -64,7 +67,7 @@ export function StatusBadge({ status }: { status: string }) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-tight whitespace-nowrap',
+        'inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
         meta.className
       )}
     >
@@ -74,8 +77,21 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
+export function SectionLabel({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        'text-[10px] font-semibold uppercase tracking-[0.08em] text-[#888B93] dark:text-[#787C86]',
+        className
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-xl bg-[#E4EEFA]/80 dark:bg-slate-800', className)} />;
+  return <div className={cn('animate-pulse rounded-md bg-[#E8E5DC] dark:bg-[#1D2027]', className)} />;
 }
 
 export function EmptyState({
@@ -91,11 +107,11 @@ export function EmptyState({
 }) {
   return (
     <div className="flex flex-col items-center justify-center py-14 px-6 text-center">
-      <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#DCE6F4] bg-[#EAF2FB] text-[#002046] dark:border-slate-800 dark:bg-slate-900 dark:text-blue-400">
+      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-md border border-[#E3E0D7] bg-[#F6F5F1] text-[#5C5F66] dark:border-[#262932] dark:bg-[#181B21] dark:text-[#9A9EA8]">
         {icon}
       </div>
-      <h3 className="text-sm font-semibold text-[#0D1B33] dark:text-slate-100">{title}</h3>
-      <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{description}</p>
+      <h3 className="text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">{title}</h3>
+      <p className="mt-1 max-w-sm text-xs text-[#5C5F66] dark:text-[#9A9EA8] leading-relaxed">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -116,24 +132,24 @@ export function ToastContainer({ toasts, onDismiss }: { toasts: ToastItem[]; onD
           key={t.id}
           onClick={() => onDismiss(t.id)}
           className={cn(
-            'pointer-events-auto cursor-pointer rounded-2xl border px-4 py-3 shadow-xl backdrop-blur-md transition-all text-sm animate-fade-up',
+            'pointer-events-auto cursor-pointer rounded-md border px-3.5 py-2.5 shadow-lg transition-all text-xs',
             t.tone === 'error'
-              ? 'border-rose-200 bg-rose-50/95 text-rose-900 dark:border-rose-900 dark:bg-rose-950/95 dark:text-rose-100'
+              ? 'border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-100'
               : t.tone === 'success'
-              ? 'border-[#B6E2CA] bg-white/95 text-[#0D1B33] dark:border-emerald-900 dark:bg-slate-900/95 dark:text-slate-100'
-              : 'border-[#DCE6F4] bg-white/95 text-[#0D1B33] dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100'
+              ? 'border-[#C2DFD5] bg-white text-[#141517] dark:border-emerald-900 dark:bg-[#14171D] dark:text-[#F3F2EE]'
+              : 'border-[#E3E0D7] bg-white text-[#141517] dark:border-[#2A2E37] dark:bg-[#14171D] dark:text-[#F3F2EE]'
           )}
         >
           <div className="flex items-start gap-2.5">
             <span
               className={cn(
-                'mt-1.5 h-2 w-2 rounded-full shrink-0',
-                t.tone === 'error' ? 'bg-rose-500' : t.tone === 'success' ? 'bg-emerald-500' : 'bg-[#002046]'
+                'mt-1 h-1.5 w-1.5 rounded-full shrink-0',
+                t.tone === 'error' ? 'bg-rose-600' : t.tone === 'success' ? 'bg-[#0F4C3A]' : 'bg-[#5C5F66]'
               )}
             />
             <div className="min-w-0">
-              <div className="font-semibold text-xs">{t.title}</div>
-              {t.description && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t.description}</div>}
+              <div className="font-semibold">{t.title}</div>
+              {t.description && <div className="mt-0.5 text-[11px] text-[#5C5F66] dark:text-[#9A9EA8]">{t.description}</div>}
             </div>
           </div>
         </div>

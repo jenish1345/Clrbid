@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { BarChart3, Info } from 'lucide-react';
+import { Info } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,9 +14,9 @@ import {
 } from 'recharts';
 import { api } from '../lib/api';
 import type { AnalyticsResponse, FilterFacets } from '../types';
-import { Card, Skeleton } from '../components/ui/Primitives';
+import { Card, SectionLabel, Skeleton } from '../components/ui/Primitives';
 
-const PALETTE = ['#2563EB', '#0F172A', '#0284C7', '#0F766E', '#4F46E5', '#334155', '#64748B'];
+const STUDIO_SERIES = ['#0F4C3A', '#1E3A5F', '#4A5568', '#B45309', '#2D6A4F', '#64748B', '#888B93'];
 
 export function AnalyticsPage() {
   const [facets, setFacets] = useState<FilterFacets | null>(null);
@@ -49,66 +49,63 @@ export function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-[#E3E0D7] dark:border-[#22252D]">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <BarChart3 className="h-5 w-5 text-blue-600" />
-            Procurement Analytics
+          <SectionLabel>Pure SQL Aggregations · Reference 31 Dec 2026</SectionLabel>
+          <h1 className="mt-1 font-editorial text-[28px] font-medium leading-tight text-[#141517] dark:text-[#F3F2EE]">
+            Procurement Analytics Studio
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            100% computed from retrieved official government tender records — zero fabricated charts
+          <p className="mt-1 text-xs text-[#5C5F66] dark:text-[#9A9EA8]">
+            Computed directly in SQL via GROUP BY and CASE bucketing — zero fabricated metrics.
           </p>
         </div>
 
-        {/* Analytics Filters */}
         <div className="flex flex-wrap items-center gap-2">
           <select
+            aria-label="Filter by state"
             value={stateFilter}
             onChange={(e) => setStateFilter(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="h-8 rounded-md border border-[#E3E0D7] bg-white px-2.5 text-xs dark:border-[#262932] dark:bg-[#111317]"
           >
             <option value="">All States</option>
             {(facets?.states || []).map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
+              <option key={s} value={s}>{s}</option>
             ))}
           </select>
 
           <select
+            aria-label="Filter by sector"
             value={sectorFilter}
             onChange={(e) => setSectorFilter(e.target.value)}
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="h-8 rounded-md border border-[#E3E0D7] bg-white px-2.5 text-xs dark:border-[#262932] dark:bg-[#111317]"
           >
             <option value="">All Sectors</option>
             {(facets?.sectors || []).map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
+              <option key={s} value={s}>{s}</option>
             ))}
           </select>
 
           <input
+            aria-label="Published from"
             type="date"
             value={dateFrom}
             onChange={(e) => setDateFrom(e.target.value)}
-            title="Published from"
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="h-8 rounded-md border border-[#E3E0D7] bg-white px-2 text-xs font-mono dark:border-[#262932] dark:bg-[#111317]"
           />
           <input
+            aria-label="Published to"
             type="date"
             value={dateTo}
             onChange={(e) => setDateTo(e.target.value)}
-            title="Published to"
-            className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+            className="h-8 rounded-md border border-[#E3E0D7] bg-white px-2 text-xs font-mono dark:border-[#262932] dark:bg-[#111317]"
           />
 
-          <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 h-8 text-xs cursor-pointer dark:border-slate-700 dark:bg-slate-900">
+          <label className="inline-flex items-center gap-1.5 rounded-md border border-[#E3E0D7] bg-white px-2.5 h-8 text-xs cursor-pointer dark:border-[#262932] dark:bg-[#111317]">
             <input
               type="checkbox"
               checked={onlyActive}
               onChange={(e) => setOnlyActive(e.target.checked)}
-              className="rounded border-slate-300"
+              className="accent-[#0F4C3A]"
             />
             Active only
           </label>
@@ -116,50 +113,48 @@ export function AnalyticsPage() {
       </div>
 
       {loading || !data ? (
-        <div className="grid lg:grid-cols-2 gap-4">
+        <div className="grid lg:grid-cols-2 gap-5">
           {[...Array(6)].map((_, i) => (
             <Skeleton key={i} className="h-72" />
           ))}
         </div>
       ) : (
-        <div className="grid lg:grid-cols-2 gap-4">
+        <div className="grid lg:grid-cols-2 gap-5">
           {/* 1. Published Over Time */}
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Tenders Published Over Time</h2>
-            <p className="text-xs text-slate-500 mb-4">Daily count by official publication date</p>
+            <SectionLabel>Timeline</SectionLabel>
+            <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE] mb-4">
+              Tenders Published Over Time
+            </h2>
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.published_over_time} margin={{ top: 5, right: 12, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="anGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2563EB" stopOpacity={0.25} />
-                      <stop offset="100%" stopColor="#2563EB" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
-                  <Area type="monotone" dataKey="count" name="Published" stroke="#2563EB" strokeWidth={2} fill="url(#anGrad)" />
-                </AreaChart>
+                <LineChart data={data.published_over_time} margin={{ top: 5, right: 12, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: '6px', border: '1px solid #E3E0D7', fontSize: '11px', fontFamily: 'IBM Plex Mono' }} />
+                  <Line type="monotone" dataKey="count" name="Published" stroke="#0F4C3A" strokeWidth={2} dot={false} />
+                </LineChart>
               </ResponsiveContainer>
             </div>
           </Card>
 
-          {/* 2. Upcoming Deadline Trends */}
+          {/* 2. Upcoming Deadline Windows */}
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Upcoming Deadline Windows</h2>
-            <p className="text-xs text-slate-500 mb-4">Active tenders grouped by days remaining from 31 Dec 2026</p>
+            <SectionLabel>Submission Horizon</SectionLabel>
+            <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE] mb-4">
+              Upcoming Deadline Windows
+            </h2>
             <div className="h-60">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.upcoming_deadlines} margin={{ top: 5, right: 12, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="window" tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
-                  <Bar dataKey="count" name="Active Tenders" radius={[6, 6, 0, 0]} barSize={34}>
+                <BarChart data={data.upcoming_deadlines} margin={{ top: 5, right: 12, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" vertical={false} />
+                  <XAxis dataKey="window" tick={{ fontSize: 10, fill: '#5C5F66' }} tickLine={false} axisLine={false} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: '6px', border: '1px solid #E3E0D7', fontSize: '11px', fontFamily: 'IBM Plex Mono' }} />
+                  <Bar dataKey="count" name="Active Tenders" radius={[3, 3, 0, 0]} barSize={32}>
                     {data.upcoming_deadlines.map((_, i) => (
-                      <Cell key={i} fill={i <= 1 ? '#D97706' : '#2563EB'} />
+                      <Cell key={i} fill={i <= 1 ? '#B45309' : '#0F4C3A'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -167,18 +162,20 @@ export function AnalyticsPage() {
             </div>
           </Card>
 
-          {/* 3. State Distribution */}
+          {/* 3. State Footprint */}
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Distribution by State</h2>
-            <p className="text-xs text-slate-500 mb-4">Geographic footprint of retrieved Indian procurement notices</p>
+            <SectionLabel>Geography</SectionLabel>
+            <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE] mb-4">
+              Distribution by Indian State
+            </h2>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.by_state.slice(0, 8)} layout="vertical" margin={{ top: 0, right: 16, left: 6, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="state" width={115} tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
-                  <Bar dataKey="count" name="Tenders" fill="#0F172A" radius={[0, 4, 4, 0]} barSize={16} />
+                <BarChart data={data.by_state.slice(0, 8)} layout="vertical" margin={{ top: 0, right: 16, left: 4, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" horizontal={false} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                  <YAxis type="category" dataKey="state" width={115} tick={{ fontSize: 11, fill: '#5C5F66' }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: '6px', border: '1px solid #E3E0D7', fontSize: '11px', fontFamily: 'IBM Plex Mono' }} />
+                  <Bar dataKey="count" name="Tenders" fill="#141517" radius={[0, 3, 3, 0]} barSize={14} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -186,18 +183,20 @@ export function AnalyticsPage() {
 
           {/* 4. Sector Distribution */}
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Sector-Wise Opportunities</h2>
-            <p className="text-xs text-slate-500 mb-4">Breakdown across infrastructure, consultancy, healthcare, water, and IT</p>
+            <SectionLabel>Domain Mix</SectionLabel>
+            <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE] mb-4">
+              Sector-Wise Opportunities
+            </h2>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.by_sector.slice(0, 8)} layout="vertical" margin={{ top: 0, right: 16, left: 6, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="sector" width={145} tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
-                  <Bar dataKey="count" name="Tenders" radius={[0, 4, 4, 0]} barSize={16}>
+                <BarChart data={data.by_sector.slice(0, 8)} layout="vertical" margin={{ top: 0, right: 16, left: 4, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" horizontal={false} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                  <YAxis type="category" dataKey="sector" width={145} tick={{ fontSize: 11, fill: '#5C5F66' }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: '6px', border: '1px solid #E3E0D7', fontSize: '11px', fontFamily: 'IBM Plex Mono' }} />
+                  <Bar dataKey="count" name="Tenders" radius={[0, 3, 3, 0]} barSize={14}>
                     {data.by_sector.slice(0, 8).map((_, i) => (
-                      <Cell key={i} fill={PALETTE[i % PALETTE.length]} />
+                      <Cell key={i} fill={STUDIO_SERIES[i % STUDIO_SERIES.length]} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -205,42 +204,46 @@ export function AnalyticsPage() {
             </div>
           </Card>
 
-          {/* 5. Top Organisations */}
+          {/* 5. Top Issuing Agencies */}
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Organisation-Wise Activity</h2>
-            <p className="text-xs text-slate-500 mb-4">Most active issuing government bodies and agencies</p>
+            <SectionLabel>Buyers</SectionLabel>
+            <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE] mb-4">
+              Most Active Issuing Organisations
+            </h2>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.by_organisation.slice(0, 7)} layout="vertical" margin={{ top: 0, right: 16, left: 6, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="organisation" width={165} tick={{ fontSize: 10, fill: '#475569' }} tickLine={false} axisLine={false} />
-                  <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
-                  <Bar dataKey="count" name="Tenders" fill="#0284C7" radius={[0, 4, 4, 0]} barSize={16} />
+                <BarChart data={data.by_organisation.slice(0, 7)} layout="vertical" margin={{ top: 0, right: 16, left: 4, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" horizontal={false} />
+                  <XAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                  <YAxis type="category" dataKey="organisation" width={165} tick={{ fontSize: 10, fill: '#5C5F66' }} tickLine={false} axisLine={false} />
+                  <Tooltip contentStyle={{ borderRadius: '6px', border: '1px solid #E3E0D7', fontSize: '11px', fontFamily: 'IBM Plex Mono' }} />
+                  <Bar dataKey="count" name="Tenders" fill="#1E3A5F" radius={[0, 3, 3, 0]} barSize={14} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </Card>
 
-          {/* 6. Tender Value Distribution (Honest Disclosure) */}
+          {/* 6. Verified Value Distribution */}
           <Card className="p-5 flex flex-col justify-between">
             <div>
-              <h2 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">Verified Tender Value Distribution</h2>
-              <p className="text-xs text-slate-500 mb-4">Only explicitly disclosed INR values are bucketed</p>
+              <SectionLabel>Fiscal Transparency</SectionLabel>
+              <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE] mb-4">
+                Verified Tender Value Distribution
+              </h2>
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={data.value_distribution} margin={{ top: 5, right: 12, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                    <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                    <Tooltip contentStyle={{ borderRadius: '10px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
-                    <Bar dataKey="count" name="Tenders" fill="#475569" radius={[6, 6, 0, 0]} barSize={32} />
+                  <BarChart data={data.value_distribution} margin={{ top: 5, right: 12, left: -24, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" vertical={false} />
+                    <XAxis dataKey="range" tick={{ fontSize: 10, fill: '#5C5F66' }} tickLine={false} axisLine={false} />
+                    <YAxis allowDecimals={false} tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }} tickLine={false} axisLine={false} />
+                    <Tooltip contentStyle={{ borderRadius: '6px', border: '1px solid #E3E0D7', fontSize: '11px', fontFamily: 'IBM Plex Mono' }} />
+                    <Bar dataKey="count" name="Tenders" fill="#5C5F66" radius={[3, 3, 0, 0]} barSize={30} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </div>
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-slate-200 bg-slate-50/80 p-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              <Info className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
+            <div className="mt-3 flex items-start gap-2 rounded-md border border-[#E3E0D7] bg-[#FBFBF9] p-2.5 text-[11px] text-[#5C5F66] dark:border-[#252830] dark:bg-[#14161B] dark:text-[#9A9EA8]">
+              <Info className="h-3.5 w-3.5 text-[#0F4C3A] dark:text-emerald-400 shrink-0 mt-0.5" />
               <span>{data.value_coverage_note}</span>
             </div>
           </Card>

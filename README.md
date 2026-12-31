@@ -1,60 +1,64 @@
-# TenderScope AI (v2.0)
+# Clrbid — Indian Government Procurement Intelligence
 
-> *Every opportunity. One intelligent workspace.*
+> *Every verified opportunity. One institutional workspace.*
 
-Enterprise-grade Indian Government Tender Intelligence Platform that aggregates, normalises, analyses, and tracks verified public procurement opportunities across India.
-
----
-
-## Highlights & Production Engineering Capabilities
-
-- **Zero-Fabrication Multi-Source Ingestion**:
-  - **Live Automated REST API**: World Bank India Public Procurement (`v2/procnotices`, `project_ctry_code=IN`) indexing central & state government tenders with full notice text, deadlines, and contacts.
-  - **Verified Portal Snapshot**: 42 active Consultancy/DPR/PMC tenders retrieved directly from `tntenders.gov.in` on **31 December 2026**.
-  - **Human-in-the-Loop Portal Export Importer**: Upload CSV, Excel (`.xlsx`), or JSON exports from CAPTCHA-gated portals (`tntenders.gov.in`, CPPP, GeM, State NIC) through the exact same SHA-256 deduplication pipeline.
-  - **Scheduled Background Sync**: Built-in **APScheduler** runs live ingestion automatically every 6 hours and evaluates alert rules on every sync.
-  - **Strict Compliance Registry**: Explicitly honours `robots.txt` (`IREPS: Disallow: /`), CAPTCHA controls, and bot-protection boundaries across all 8 Indian government portal families.
-- **NIT / RFP PDF Intelligence with Page Citations**:
-  - Upload any official NIT/RFP `.pdf` inside a tender's detail drawer.
-  - Automatically parses pages (`pypdf` + optional **Google Gemini**) to extract *Estimated Value, EMD, Tender Fee, MSME/Startup Exemptions, Eligibility Clauses, and Required Documents* with `[Page N]` citations — and enriches the persisted tender record with verified INR financials.
-- **Pure SQL Analytics Engine**:
-  - Dashboard KPIs, 30-day publication series, facets, deadline buckets, and state/sector/organisation charts run via pure SQL `GROUP BY`, `DISTINCT`, `CASE`, and aggregates — zero full-table Python memory scans.
-- **SQL Tool-Calling AI Assistant**:
-  - Natural-language Q&A & side-by-side tender comparison backed by live SQL tool execution (`search_tenders_sql`, `compare_tenders`, `get_tender_analysis`) with full tool-call transparency and zero-hallucination guardrails.
-- **Multi-User JWT Workspace & Alert Inbox**:
-  - Register / Sign In with `scrypt` + JWT authentication (plus seamless Demo Analyst session) for strict per-user isolation of Saved Tenders, Personal Lists, Bid Pipeline, Alert Rules, Alert Notification Inbox, and Business Profile.
-- **Enterprise Frontend Craft**:
-  - React 18 + TypeScript + Vite + Tailwind CSS v4 + Recharts + `react-router-dom` URL-synced filters & deep links (`/tenders/:id`), **`⌘K` Global Command Palette**, route-level lazy code splitting, Dark Mode, CSV & styled Excel exports.
-- **DevOps, Migrations & Testing**:
-  - `pytest` automated test suite (deduplication, INR `NULL` vs `₹0`, PDF extraction, CSV importer, JWT multi-tenant isolation, SQL analytics, AI tool-calling, exports).
-  - Alembic migrations config, `docker-compose.yml` (PostgreSQL 16 + FastAPI + React/Nginx), and GitHub Actions CI (`.github/workflows/ci.yml`).
+**Clrbid** is a production-grade full-stack AI platform that aggregates, normalises, analyses, and tracks verified Indian government tenders across official procurement portals — designed with a bespoke **Warm Stone & Sovereign Pine** architectural ledger aesthetic.
 
 ---
 
-## Quick Start
+## Core Architecture & Features
 
-### Option A: One-Command Docker Compose (PostgreSQL + FastAPI + Nginx)
-```bash
-docker compose up --build
-# App: http://localhost:8080 | API Docs: http://localhost:8000/docs
-```
+- **Architectural Ledger Command Centre (`/`)**: Hairline-divided institutional KPI ledger, Priority Closing Radar with live deadline urgency bars, 30-day publication velocity chart, state/sector ledgers, and an official portal compliance matrix.
+- **URL-Synced Research Workbench (`/explore`)**: Debounced full-text search, multi-facet filtering (State, District, Sector, Category, Status, Source Portal, Agency, Date Presets anchored to **31 Dec 2026**), sorting, pagination, and multi-select **CSV / Excel (`.xlsx`)** export.
+- **Dedicated Tender Intelligence Dossier (`/tenders/:id`)**: Full-page two-column dossier with 2×3 specification matrix, grounded AI executive brief, **Official NIT / RFP PDF Extractor** (parses uploaded PDFs with `[Page N]` citations and enriches verified INR financials), sticky **Explainable Fitment Score (0–100)**, interactive readiness checklist, and live pipeline tracker.
+- **Dedicated AI Copilot Workspace (`/copilot`)**: Full-page conversational procurement research workspace powered by **SQL Tool-Calling** (`search_tenders_sql`, `compare_tenders`, `get_tender_analysis`) with visible query traces and strict zero-hallucination guardrails.
+- **Kanban Bid Pipeline (`/workspace`)**: Multi-stage opportunity board (`Saved` → `Reviewing` → `Preparing Bid` → `Submitted` → `Won`) with one-click stage advancement, Ledger view toggle, custom lists, notes, reminders, and export.
+- **Split-Pane Alert Inbox (`/alerts`)**: Live unread notification feed evaluated automatically on every sync/import alongside configurable keyword/state/sector watchlists.
+- **Pure SQL Analytics Studio (`/analytics`)**: Six interactive Recharts visualisations computed exclusively via SQL `GROUP BY` and `CASE` bucketing.
+- **Operations Console (`/settings`)**: Official portal compliance registry (honouring `robots.txt` on IREPS and CAPTCHA gates on CPPP/GeM/tntenders), **Human-in-the-Loop CSV/Excel/JSON Portal Export Importer**, **APScheduler 6-hour background sync**, Business Profile editor, and Sync Audit Log.
+- **Multi-User JWT Isolation & `⌘K` Command Palette**: `scrypt` + JWT authentication with isolated per-user workspaces, global `⌘K` quick-jump search, Dark Mode, and route-level lazy code splitting (`54 kB` entry chunk).
 
-### Option B: Local Development
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| --- | --- |
+| **Frontend** | React 18, TypeScript, Vite 6, Tailwind CSS v4, React Router v7, Recharts, Lucide |
+| **Backend** | Python 3.11, FastAPI, SQLAlchemy 2.0, Pydantic v2, APScheduler, PyJWT, pypdf, openpyxl |
+| **Database** | PostgreSQL / Supabase (production) or SQLite (zero-config local/demo) + Alembic |
+| **AI Layer** | Grounded SQL Tool-Calling Engine + Optional Google Gemini API (`GEMINI_API_KEY`) |
+| **DevOps & QA** | `pytest` (8 automated integration tests), Docker Compose (Postgres + FastAPI + Nginx), Render & Vercel configs |
+
+---
+
+## Run Locally
+
 ```bash
-# 1. Backend (FastAPI — Port 8000)
+# 1. Backend (FastAPI — http://127.0.0.1:8000 | Docs: /docs)
 cd backend
 uv venv --python 3.11 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 
-# 2. Frontend (Vite — Port 5173)
+# 2. Frontend (React + Vite — http://localhost:5173)
 cd frontend
 npm install
 npm run dev
-```
 
-### Run Automated Test Suite
-```bash
+# 3. Run Automated Tests & Production Build
 cd backend && .venv/bin/pytest -v
 cd frontend && npm run build
 ```
+
+### One-Command Docker Compose
+```bash
+docker compose up --build
+```
+
+---
+
+## Deploy Live (Free Tier)
+
+1. **Backend on Render**: Connect this repository on [render.com](https://dashboard.render.com) → **New Blueprint** → auto-detects `render.yaml` and deploys FastAPI.
+2. **Frontend on Vercel**: Import this repository on [vercel.com/new](https://vercel.com/new) → set **Root Directory** to `frontend` → set `VITE_API_BASE_URL` to your Render backend URL → Deploy.

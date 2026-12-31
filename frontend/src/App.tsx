@@ -1,17 +1,18 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Route, Routes, useNavigate, useParams } from 'react-router-dom';
-import { AiAssistantModal } from './components/AiAssistantModal';
+import { Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthModal } from './components/AuthModal';
 import { CommandPalette } from './components/CommandPalette';
 import { Layout } from './components/Layout';
-import { TenderDetailDrawer } from './components/TenderDetailDrawer';
 import { Skeleton, ToastContainer, type ToastItem } from './components/ui/Primitives';
 import { api, getAuthToken } from './lib/api';
+import { formatDate } from './lib/format';
 import type { DashboardOverview, User } from './types';
 
-// Route-level code splitting (keeps initial JS bundle lean!)
+// Route-level code splitting for crisp performance
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const ExplorePage = lazy(() => import('./pages/ExplorePage'));
+const TenderDetailPage = lazy(() => import('./pages/TenderDetailPage'));
+const CopilotPage = lazy(() => import('./pages/CopilotPage'));
 const AnalyticsPage = lazy(() => import('./pages/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })));
 const WorkspacePage = lazy(() => import('./pages/WorkspacePage').then((m) => ({ default: m.WorkspacePage })));
 const AlertsPage = lazy(() => import('./pages/AlertsPage'));
@@ -19,25 +20,12 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
 function PageFallback() {
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Skeleton className="h-10 w-64" />
-      <div className="grid sm:grid-cols-4 gap-4">
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-        <Skeleton className="h-28" />
-      </div>
-      <Skeleton className="h-72" />
+      <Skeleton className="h-24 w-full" />
+      <Skeleton className="h-80 w-full" />
     </div>
   );
-}
-
-function DeepLinkTenderTrigger({ onOpen }: { onOpen: (id: number) => void }) {
-  const { id } = useParams();
-  useEffect(() => {
-    if (id && /^\d+$/.test(id)) onOpen(Number(id));
-  }, [id, onOpen]);
-  return null;
 }
 
 export default function App() {
@@ -49,15 +37,12 @@ export default function App() {
   const [unreadInboxCount, setUnreadInboxCount] = useState(0);
   const [syncing, setSyncing] = useState(false);
 
-  const [selectedTenderId, setSelectedTenderId] = useState<number | null>(null);
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiContextTender, setAiContextTender] = useState<{ id: number; title: string } | null>(null);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('tenderscope_theme') === 'dark';
+      return localStorage.getItem('clrbid_theme') === 'dark';
     } catch {
       return false;
     }
@@ -70,10 +55,9 @@ export default function App() {
     setToasts((prev) => [...prev.slice(-3), { id, title, description, tone }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, 3800);
   }, []);
 
-  // Global Cmd+K / Ctrl+K listener
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -90,7 +74,7 @@ export default function App() {
     if (darkMode) root.classList.add('dark');
     else root.classList.remove('dark');
     try {
-      localStorage.setItem('tenderscope_theme', darkMode ? 'dark' : 'light');
+      localStorage.setItem('clrbid_theme', darkMode ? 'dark' : 'light');
     } catch {
       // ignore
     }
@@ -140,21 +124,17 @@ export default function App() {
     navigate(qs ? `/explore?${qs}` : '/explore');
   };
 
-  const handleAskAiAboutTender = (id: number, title: string) => {
-    setAiContextTender({ id, title });
-    setAiOpen(true);
-  };
+  const lastSyncedLabel = dashboardData?.last_synced_at
+    ? `Synced ${formatDate(dashboardData.last_synced_at, true)}`
+    : 'Verified 31 Dec 2026';
 
   return (
     <Layout
-      onOpenAi={() => {
-        setAiContextTender(null);
-        setAiOpen(true);
-      }}
       onOpenCommandPalette={() => setCmdOpen(true)}
       onOpenAuth={() => setAuthOpen(true)}
       onSyncNow={handleSyncNow}
       syncing={syncing}
+      lastSyncedLabel={lastSyncedLabel}
       savedCount={savedCount}
       unreadInboxCount={unreadInboxCount}
       currentUser={currentUser}
@@ -169,45 +149,35 @@ export default function App() {
               <DashboardPage
                 data={dashboardData}
                 loading={dashboardLoading}
-                syncing={syncing}
-                onSyncNow={handleSyncNow}
-                onSelectTender={setSelectedTenderId}
                 onExploreWithFilter={handleExploreWithFilter}
-                onOpenAi={() => {
-                  setAiContextTender(null);
-                  setAiOpen(true);
-                }}
               />
             }
           />
           <Route
             path="/explore"
+            element={<ExplorePage onSavedChanged={loadWorkspaceCounts} onToast={pushToast} />}
+          />
+          <Route
+            path="/tenders/:id"
             element={
-              <ExplorePage
-                onSelectTender={setSelectedTenderId}
+              <TenderDetailPage
                 onSavedChanged={loadWorkspaceCounts}
+                onTenderEnriched={loadOverview}
                 onToast={pushToast}
               />
             }
           />
+          <Route path="/copilot" element={<CopilotPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route
             path="/workspace"
-            element={
-              <WorkspacePage
-                onSelectTender={setSelectedTenderId}
-                onExplore={() => navigate('/explore?status=open')}
-                onSavedChanged={loadWorkspaceCounts}
-                onToast={pushToast}
-              />
-            }
+            element={<WorkspacePage onSavedChanged={loadWorkspaceCounts} onToast={pushToast} />}
           />
           <Route
             path="/alerts"
             element={
               <AlertsPage
                 onViewMatchingTenders={handleExploreWithFilter}
-                onSelectTender={setSelectedTenderId}
                 onInboxChanged={loadWorkspaceCounts}
                 onToast={pushToast}
               />
@@ -217,8 +187,6 @@ export default function App() {
             path="/settings"
             element={
               <SettingsPage
-                darkMode={darkMode}
-                onToggleDarkMode={() => setDarkMode((d) => !d)}
                 onSyncComplete={() => {
                   loadOverview();
                   loadWorkspaceCounts();
@@ -227,47 +195,12 @@ export default function App() {
               />
             }
           />
-          <Route
-            path="/tenders/:id"
-            element={
-              <>
-                <DeepLinkTenderTrigger onOpen={setSelectedTenderId} />
-                <ExplorePage
-                  onSelectTender={setSelectedTenderId}
-                  onSavedChanged={loadWorkspaceCounts}
-                  onToast={pushToast}
-                />
-              </>
-            }
-          />
         </Routes>
       </Suspense>
-
-      <TenderDetailDrawer
-        tenderId={selectedTenderId}
-        onClose={() => setSelectedTenderId(null)}
-        onAskAiAboutTender={handleAskAiAboutTender}
-        onSavedChanged={loadWorkspaceCounts}
-        onTenderEnriched={loadOverview}
-        onToast={pushToast}
-      />
-
-      <AiAssistantModal
-        open={aiOpen}
-        onClose={() => setAiOpen(false)}
-        contextTender={aiContextTender}
-        onClearContext={() => setAiContextTender(null)}
-        onSelectTender={setSelectedTenderId}
-      />
 
       <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
-        onSelectTender={setSelectedTenderId}
-        onOpenAi={() => {
-          setAiContextTender(null);
-          setAiOpen(true);
-        }}
         onSyncNow={handleSyncNow}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
       />

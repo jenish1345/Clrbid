@@ -1,506 +1,457 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   ArrowRight,
   ArrowUpRight,
   Clock,
-  Database,
   ExternalLink,
-  FileCheck2,
-  Flame,
-  IndianRupee,
-  RefreshCw,
   Search,
-  ShieldCheck,
   Sparkles,
-  TrendingUp,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { formatDate, formatInr, formatRelativeDeadline, sourceModeLabel } from '../lib/format';
+import {
+  daysUntilDeadline,
+  formatDate,
+  formatInr,
+  formatRelativeDeadline,
+  sourceModeLabel,
+} from '../lib/format';
 import type { DashboardOverview } from '../types';
-import { Button, Card, Skeleton, StatusBadge, cn } from '../components/ui/Primitives';
+import { Button, Card, SectionLabel, Skeleton, StatusBadge, cn } from '../components/ui/Primitives';
 
 interface DashboardPageProps {
   data: DashboardOverview | null;
   loading: boolean;
-  syncing: boolean;
-  onSyncNow: () => void;
-  onSelectTender: (id: number) => void;
   onExploreWithFilter: (preset: Record<string, string>) => void;
-  onOpenAi: () => void;
 }
 
-const QUICK_CHIPS: { label: string; filter: Record<string, string> }[] = [
-  { label: 'Tamil Nadu Open', filter: { state: 'Tamil Nadu', status: 'open' } },
-  { label: 'Consultancy & DPR', filter: { category: 'Consultancy', status: 'open' } },
-  { label: 'Closing ≤ 7 Days', filter: { date_preset: 'closing_7d' } },
-  { label: 'Healthcare', filter: { sector: 'Healthcare & Medical', status: 'open' } },
-  { label: 'Water & Sanitation', filter: { sector: 'Water & Sanitation', status: 'open' } },
-  { label: 'IT & e-Governance', filter: { sector: 'IT & e-Governance', status: 'open' } },
-];
-
-export function DashboardPage({
-  data,
-  loading,
-  syncing,
-  onSyncNow,
-  onSelectTender,
-  onExploreWithFilter,
-  onOpenAi,
-}: DashboardPageProps) {
-  const [heroSearch, setHeroSearch] = useState('');
+export function DashboardPage({ data, loading, onExploreWithFilter }: DashboardPageProps) {
+  const navigate = useNavigate();
+  const [searchTerm, setSearchTerm] = useState('');
 
   if (loading || !data) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-52 w-full rounded-3xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <div className="grid lg:grid-cols-3 gap-4">
-          <Skeleton className="h-72 lg:col-span-2" />
-          <Skeleton className="h-72" />
+        <Skeleton className="h-14 w-96" />
+        <Skeleton className="h-24 w-full" />
+        <div className="grid lg:grid-cols-12 gap-6">
+          <Skeleton className="h-96 lg:col-span-8" />
+          <Skeleton className="h-96 lg:col-span-4" />
         </div>
       </div>
     );
   }
 
-  const connectedCount = data.sources.filter((s) => s.status === 'healthy' || s.status === 'partial').length;
+  const connectedSources = data.sources.filter((s) => s.status === 'healthy' || s.status === 'partial').length;
+  const urgentTenders = [...data.recent_tenders]
+    .filter((t) => t.closing_date)
+    .sort((a, b) => new Date(a.closing_date!).getTime() - new Date(b.closing_date!).getTime())
+    .slice(0, 5);
 
-  const kpis = [
+  const ledgerMetrics = [
     {
       label: 'Active Opportunities',
       value: data.total_active_tenders.toLocaleString('en-IN'),
-      sub: `of ${data.total_tenders} verified notices`,
-      icon: FileCheck2,
-      iconBg: 'bg-[#E4EEFA] text-[#002046] dark:bg-blue-950/70 dark:text-blue-300',
+      detail: `${data.total_tenders} total verified`,
       onClick: () => onExploreWithFilter({ status: 'open' }),
     },
     {
-      label: 'Newly Published (7d)',
+      label: 'Published (7 Days)',
       value: data.newly_published_7d.toLocaleString('en-IN'),
-      sub: '24 Dec – 31 Dec 2026',
-      icon: TrendingUp,
-      iconBg: 'bg-[#E2F3EA] text-[#0D5B37] dark:bg-emerald-950/70 dark:text-emerald-300',
+      detail: '24–31 Dec 2026',
       onClick: () => onExploreWithFilter({ date_preset: 'last_7d' }),
+    },
+    {
+      label: 'Closing ≤ 7 Days',
+      value: data.closing_within_7_days.toLocaleString('en-IN'),
+      detail: 'Priority bid window',
+      accent: 'text-[#B45309] dark:text-amber-400',
+      onClick: () => onExploreWithFilter({ date_preset: 'closing_7d' }),
     },
     {
       label: 'Closing Today',
       value: data.closing_today.toLocaleString('en-IN'),
-      sub: 'Deadline: 31 Dec 2026',
-      icon: Flame,
-      iconBg: 'bg-rose-50 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300',
+      detail: '31 Dec 2026 cutoff',
       onClick: () => onExploreWithFilter({ status: 'closing_soon' }),
     },
     {
-      label: 'Closing Within 7 Days',
-      value: data.closing_within_7_days.toLocaleString('en-IN'),
-      sub: 'Priority bid window',
-      icon: Clock,
-      iconBg: 'bg-[#FBF1D8] text-[#7C4A03] dark:bg-amber-950/70 dark:text-amber-300',
-      onClick: () => onExploreWithFilter({ date_preset: 'closing_7d' }),
-    },
-    {
-      label: 'Verified Tender Value',
-      value: data.verified_total_value_inr ? formatInr(data.verified_total_value_inr) : 'Not Disclosed',
-      sub:
+      label: 'Verified Value',
+      value: data.verified_total_value_inr ? formatInr(data.verified_total_value_inr) : 'Undisclosed',
+      detail:
         data.verified_value_count > 0
-          ? `${data.verified_value_count} NIT-verified value(s)`
-          : 'Upload NIT PDF to verify',
-      icon: IndianRupee,
-      iconBg: 'bg-[#EAF2FB] text-[#243A61] dark:bg-slate-800 dark:text-slate-300',
+          ? `${data.verified_value_count} NIT-verified`
+          : 'Upload NIT PDF to populate',
       onClick: () => onExploreWithFilter({ status: 'open' }),
     },
   ];
 
-  const handleHeroSearch = (e: React.FormEvent) => {
+  const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    onExploreWithFilter({ q: heroSearch.trim(), status: 'open' });
+    onExploreWithFilter({ q: searchTerm.trim(), status: 'open' });
   };
 
   return (
-    <div className="space-y-6">
-      {/* Signature ClearBid Deep Royal Navy Executive Command Hero */}
-      <section className="cb-hero-grid relative overflow-hidden rounded-3xl border border-[#243A61]/50 p-6 sm:p-8 text-white shadow-[0_20px_50px_-24px_rgba(0,32,70,0.65)]">
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="max-w-2xl space-y-3">
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-sky-100 backdrop-blur-md">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>Live India Procurement Intelligence</span>
-              <span className="text-white/30">•</span>
-              <span>As of 31 Dec 2026</span>
-              <span className="text-white/30">•</span>
-              <span>{connectedCount}/{data.sources.length} Portals Active</span>
+    <div className="space-y-7">
+      {/* Editorial Briefing Masthead */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-[#E3E0D7] dark:border-[#22252D]">
+        <div>
+          <SectionLabel>Daily Procurement Briefing · 31 December 2026</SectionLabel>
+          <h1 className="mt-1.5 font-editorial text-[30px] sm:text-[34px] font-medium leading-[1.12] text-[#141517] dark:text-[#F3F2EE]">
+            Indian public tender command centre.
+          </h1>
+          <p className="mt-1.5 text-xs text-[#5C5F66] dark:text-[#9A9EA8]">
+            Tracking <strong className="font-semibold text-[#141517] dark:text-[#F3F2EE] tabular-nums">{data.total_active_tenders}</strong> active
+            notices across <strong className="font-semibold text-[#141517] dark:text-[#F3F2EE]">{data.state_distribution.length}+</strong> Indian
+            states · {connectedSources} of {data.sources.length} official portal connectors active · Zero fabricated records.
+          </p>
+        </div>
+
+        <form onSubmit={handleQuickSearch} className="flex items-center gap-2 w-full lg:w-auto">
+          <div className="relative flex-1 lg:w-72">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#888B93]" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Filter by ID, agency, or keyword…"
+              aria-label="Quick tender search"
+              className="h-9 w-full rounded-md border border-[#E3E0D7] bg-white pl-8 pr-3 text-xs text-[#141517] placeholder:text-[#888B93] focus:border-[#0F4C3A] focus:outline-none dark:border-[#262932] dark:bg-[#111317] dark:text-[#F3F2EE]"
+            />
+          </div>
+          <Button type="submit" variant="primary" size="md">
+            Search
+          </Button>
+          <Button type="button" variant="secondary" size="md" onClick={() => navigate('/copilot')}>
+            <Sparkles className="h-3.5 w-3.5 text-[#0F4C3A] dark:text-emerald-400" />
+            <span className="hidden sm:inline">Ask Copilot</span>
+          </Button>
+        </form>
+      </div>
+
+      {/* Institutional Single-Band KPI Ledger (No repetitive floating boxes) */}
+      <div className="rounded-lg border border-[#E3E0D7] bg-white dark:border-[#22252D] dark:bg-[#111317] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E3E0D7] dark:divide-[#22252D] overflow-hidden">
+        {ledgerMetrics.map((m) => (
+          <button
+            key={m.label}
+            onClick={m.onClick}
+            className="p-4.5 text-left hover:bg-[#FBFBF9] dark:hover:bg-[#15181E] transition-colors cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-medium text-[#5C5F66] dark:text-[#9A9EA8]">{m.label}</span>
+              <ArrowUpRight className="h-3 w-3 text-[#888B93] opacity-0 group-hover:opacity-100 transition-opacity" />
             </div>
+            <div
+              className={cn(
+                'mt-2 font-mono text-[24px] font-semibold tracking-tight tabular-nums leading-none text-[#141517] dark:text-[#F3F2EE]',
+                m.accent
+              )}
+            >
+              {m.value}
+            </div>
+            <div className="mt-1.5 text-[11px] text-[#888B93] truncate">{m.detail}</div>
+          </button>
+        ))}
+      </div>
 
-            <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-              Decode tenders. Check fitment.{' '}
-              <span className="text-sky-300">Win Indian government bids faster.</span>
-            </h1>
+      {/* Asymmetric 2-Column Editorial Workspace */}
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT 8 COLUMNS: Priority Radar + Velocity Chart + Recent Feed */}
+        <div className="lg:col-span-8 space-y-6 min-w-0">
+          {/* Priority Closing Queue */}
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E3E0D7] dark:border-[#22252D]">
+              <div>
+                <SectionLabel>Submission Watch</SectionLabel>
+                <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">
+                  Nearest Active Deadlines
+                </h2>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => onExploreWithFilter({ date_preset: 'closing_7d' })}>
+                All closing soon <ArrowRight className="h-3 w-3" />
+              </Button>
+            </div>
+            <div className="divide-y divide-[#EFEDE7] dark:divide-[#1D2027]">
+              {urgentTenders.map((t) => {
+                const days = daysUntilDeadline(t.closing_date) ?? 30;
+                const urgencyPct = Math.max(8, Math.min(100, Math.round((1 - Math.min(days, 30) / 30) * 100)));
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => navigate(`/tenders/${t.id}`)}
+                    className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#FBFBF9] dark:hover:bg-[#15181E] cursor-pointer transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-medium text-[#0F4C3A] dark:text-emerald-400">
+                          {t.tender_id}
+                        </span>
+                        <span className="text-[11px] text-[#888B93]">·</span>
+                        <span className="text-[11px] text-[#5C5F66] dark:text-[#9A9EA8] truncate">
+                          {t.organisation} ({t.state})
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[13px] font-medium text-[#141517] dark:text-[#F3F2EE] line-clamp-1">
+                        {t.title}
+                      </div>
+                    </div>
 
-            <p className="text-xs sm:text-sm text-slate-300/95 leading-relaxed max-w-xl">
-              Every active opportunity across official Indian portals in one refined workspace — with page-cited NIT PDF
-              extraction, explainable fitment scoring, and zero fabricated records.
-            </p>
+                    <div className="flex items-center gap-4 shrink-0">
+                      <div className="w-28">
+                        <div className="flex items-center justify-between text-[11px] font-mono tabular-nums mb-1">
+                          <span className={days <= 7 ? 'text-[#B45309] font-semibold' : 'text-[#5C5F66]'}>
+                            {formatRelativeDeadline(t.closing_date)}
+                          </span>
+                        </div>
+                        <div className="h-1 w-full rounded-full bg-[#EFEDE7] dark:bg-[#22252D] overflow-hidden">
+                          <div
+                            className={cn('h-full rounded-full', days <= 7 ? 'bg-[#B45309]' : 'bg-[#0F4C3A]')}
+                            style={{ width: `${urgencyPct}%` }}
+                          />
+                        </div>
+                      </div>
+                      <span className="font-mono text-[11px] text-[#5C5F66] dark:text-[#9A9EA8] tabular-nums w-20 text-right">
+                        {formatDate(t.closing_date)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
 
-            {/* Instant Hero Discovery Search */}
-            <form onSubmit={handleHeroSearch} className="pt-1 flex flex-col sm:flex-row gap-2 max-w-xl">
-              <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={heroSearch}
-                  onChange={(e) => setHeroSearch(e.target.value)}
-                  placeholder="Search by keyword, Tender ID, agency (e.g. TIDCO, DPR, CITIIS)…"
-                  className="h-11 w-full rounded-xl border border-white/15 bg-white/95 pl-10 pr-4 text-xs text-[#0D1B33] placeholder:text-slate-400 shadow-sm focus:border-sky-300 focus:outline-none focus:ring-2 focus:ring-sky-400/40"
-                />
+          {/* 30-Day Publication Velocity (Restrained monochrome-pine line chart) */}
+          <Card className="p-5">
+            <div className="flex items-end justify-between mb-4">
+              <div>
+                <SectionLabel>Publication Cadence</SectionLabel>
+                <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">
+                  30-Day Verified Tender Volume
+                </h2>
+              </div>
+              <span className="font-mono text-[11px] text-[#888B93]">01 Dec – 31 Dec 2026</span>
+            </div>
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={data.activity_series} margin={{ top: 6, right: 10, left: -24, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="2 4" stroke="#E3E0D7" vertical={false} />
+                  <XAxis
+                    dataKey="date"
+                    tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }}
+                    tickLine={false}
+                    axisLine={false}
+                    minTickGap={22}
+                  />
+                  <YAxis
+                    allowDecimals={false}
+                    tick={{ fontSize: 10, fill: '#888B93', fontFamily: 'IBM Plex Mono' }}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '6px',
+                      border: '1px solid #E3E0D7',
+                      backgroundColor: '#FFFFFF',
+                      fontSize: '11px',
+                      fontFamily: 'IBM Plex Mono',
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="published"
+                    name="Published"
+                    stroke="#0F4C3A"
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4, fill: '#0F4C3A' }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </Card>
+
+          {/* Latest Active Notices Table */}
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E3E0D7] dark:border-[#22252D]">
+              <div>
+                <SectionLabel>Live Registry</SectionLabel>
+                <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">
+                  Recently Published Active Notices
+                </h2>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => onExploreWithFilter({ status: 'open' })}>
+                Open Explorer ({data.total_active_tenders}) <ArrowRight className="h-3 w-3" />
+              </Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[#E3E0D7] bg-[#FBFBF9] text-[10px] font-semibold uppercase tracking-[0.07em] text-[#888B93] dark:border-[#22252D] dark:bg-[#14161B]">
+                  <tr>
+                    <th className="px-5 py-2.5">Notice / Tender ID</th>
+                    <th className="px-4 py-2.5">Agency &amp; State</th>
+                    <th className="px-4 py-2.5">Published</th>
+                    <th className="px-4 py-2.5">Closing</th>
+                    <th className="px-4 py-2.5 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#EFEDE7] dark:divide-[#1D2027]">
+                  {data.recent_tenders.map((t) => (
+                    <tr
+                      key={t.id}
+                      onClick={() => navigate(`/tenders/${t.id}`)}
+                      className="hover:bg-[#FBFBF9] dark:hover:bg-[#15181E] cursor-pointer transition-colors"
+                    >
+                      <td className="px-5 py-3 max-w-sm">
+                        <div className="font-mono text-[11px] text-[#0F4C3A] dark:text-emerald-400">{t.tender_id}</div>
+                        <div className="mt-0.5 font-medium text-[#141517] dark:text-[#F3F2EE] line-clamp-1">
+                          {t.title}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 max-w-[200px]">
+                        <div className="text-[#141517] dark:text-[#F3F2EE] truncate">{t.organisation}</div>
+                        <div className="text-[11px] text-[#888B93]">{t.state}</div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px] tabular-nums text-[#5C5F66] dark:text-[#9A9EA8]">
+                        {formatDate(t.published_date)}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap font-mono text-[11px] tabular-nums text-[#141517] dark:text-[#F3F2EE]">
+                        {formatDate(t.closing_date)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <StatusBadge status={t.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+
+        {/* RIGHT 4 COLUMNS: State Ledger + Sector Breakdown + Portal Compliance */}
+        <div className="lg:col-span-4 space-y-6">
+          {/* State Footprint Ledger */}
+          <Card className="p-5">
+            <div className="flex items-center justify-between mb-3.5">
+              <div>
+                <SectionLabel>Geography</SectionLabel>
+                <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">Active by State</h2>
               </div>
               <button
-                type="submit"
-                className="h-11 px-5 rounded-xl bg-sky-400 hover:bg-sky-300 text-[#002046] font-semibold text-xs inline-flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer shrink-0"
+                onClick={() => navigate('/analytics')}
+                className="text-[11px] font-medium text-[#0F4C3A] hover:underline dark:text-emerald-400 cursor-pointer"
               >
-                Explore Tenders
-                <ArrowRight className="h-3.5 w-3.5" />
+                Full analytics
               </button>
-            </form>
+            </div>
+            <div className="space-y-2.5">
+              {data.state_distribution.slice(0, 7).map((row) => {
+                const max = data.state_distribution[0]?.count || 1;
+                const width = Math.max(6, Math.round((row.count / max) * 100));
+                return (
+                  <button
+                    key={row.state}
+                    onClick={() => onExploreWithFilter({ state: row.state, status: 'open' })}
+                    className="w-full text-left group cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between text-xs mb-1">
+                      <span className="text-[#141517] group-hover:text-[#0F4C3A] dark:text-[#F3F2EE] dark:group-hover:text-emerald-400 transition-colors truncate">
+                        {row.state}
+                      </span>
+                      <span className="font-mono text-[11px] font-medium tabular-nums text-[#5C5F66] dark:text-[#9A9EA8]">
+                        {row.count}
+                      </span>
+                    </div>
+                    <div className="h-1 w-full rounded-full bg-[#EFEDE7] dark:bg-[#22252D] overflow-hidden">
+                      <div className="h-full bg-[#0F4C3A] dark:bg-emerald-500" style={{ width: `${width}%` }} />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
 
-            {/* Quick Discovery Chips */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              {QUICK_CHIPS.map((chip) => (
+          {/* Sector Ledger */}
+          <Card className="p-5">
+            <div className="mb-3.5">
+              <SectionLabel>Sector Composition</SectionLabel>
+              <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">Top Procurement Sectors</h2>
+            </div>
+            <div className="divide-y divide-[#EFEDE7] dark:divide-[#1D2027]">
+              {data.sector_distribution.slice(0, 7).map((s) => (
                 <button
-                  key={chip.label}
-                  onClick={() => onExploreWithFilter(chip.filter)}
-                  className="rounded-full border border-white/15 bg-white/8 px-2.5 py-1 text-[11px] font-medium text-sky-100 hover:bg-white/18 hover:border-white/30 transition-all cursor-pointer"
+                  key={s.sector}
+                  onClick={() => onExploreWithFilter({ sector: s.sector, status: 'open' })}
+                  className="w-full py-2 flex items-center justify-between text-xs hover:text-[#0F4C3A] dark:hover:text-emerald-400 transition-colors cursor-pointer"
                 >
-                  {chip.label}
+                  <span className="truncate text-left">{s.sector}</span>
+                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[#5C5F66] dark:text-[#9A9EA8] ml-2">
+                    {s.count}
+                  </span>
                 </button>
               ))}
             </div>
-          </div>
+          </Card>
 
-          {/* Right: Frosted Telemetry Panel */}
-          <div className="w-full lg:w-80 rounded-2xl border border-white/15 bg-white/8 p-4 backdrop-blur-md space-y-3 shrink-0">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-white flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                Pipeline Freshness
-              </span>
-              <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
-                Healthy
-              </span>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl bg-white/8 p-2.5 border border-white/10">
-                <div className="text-[10px] text-sky-200/80">Last Sync</div>
-                <div className="mt-0.5 font-semibold tabular-nums text-white">
-                  {formatDate(data.last_synced_at, true)}
-                </div>
+          {/* Official Portal Health & Compliance Strip */}
+          <Card className="overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E3E0D7] dark:border-[#22252D]">
+              <div>
+                <SectionLabel>Data Provenance</SectionLabel>
+                <h2 className="mt-0.5 text-sm font-semibold text-[#141517] dark:text-[#F3F2EE]">
+                  Official Portal Connectors
+                </h2>
               </div>
-              <div className="rounded-xl bg-white/8 p-2.5 border border-white/10">
-                <div className="text-[10px] text-sky-200/80">States Covered</div>
-                <div className="mt-0.5 font-semibold tabular-nums text-white">
-                  {data.state_distribution.length}+ States
-                </div>
-              </div>
-            </div>
-            <div className="flex gap-2">
               <button
-                onClick={onSyncNow}
-                disabled={syncing}
-                className="flex-1 h-9 rounded-xl border border-white/20 bg-white/10 hover:bg-white/18 text-xs font-medium text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                onClick={() => navigate('/settings')}
+                className="text-[11px] font-medium text-[#0F4C3A] hover:underline dark:text-emerald-400 cursor-pointer"
               >
-                <RefreshCw className={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
-                {syncing ? 'Syncing…' : 'Sync Live'}
-              </button>
-              <button
-                onClick={onOpenAi}
-                className="flex-1 h-9 rounded-xl bg-white text-[#002046] hover:bg-[#EAF2FB] text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-blue-600" />
-                AI Copilot
+                Manage
               </button>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5 Executive KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {kpis.map((k) => {
-          const Icon = k.icon;
-          return (
-            <Card
-              key={k.label}
-              onClick={k.onClick}
-              className="p-4.5 cursor-pointer hover:-translate-y-0.5 hover:border-[#002046]/25 hover:shadow-[0_12px_28px_-14px_rgba(0,32,70,0.2)] dark:hover:border-slate-700 group"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#243A61] dark:text-slate-400">{k.label}</span>
-                <div className={cn('flex h-8 w-8 items-center justify-center rounded-xl', k.iconBg)}>
-                  <Icon className="h-4 w-4" />
-                </div>
-              </div>
-              <div className="mt-3 font-display text-2xl font-bold tracking-tight tabular-nums text-[#002046] dark:text-white">
-                {k.value}
-              </div>
-              <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 flex items-center justify-between">
-                <span className="truncate">{k.sub}</span>
-                <ArrowUpRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-[#002046] dark:text-blue-400" />
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Primary Analytics Row */}
-      <div className="grid lg:grid-cols-3 gap-4">
-        <Card className="p-5 lg:col-span-2">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-sm font-bold text-[#002046] dark:text-white flex items-center gap-2">
-                <Activity className="h-4 w-4 text-[#002046] dark:text-blue-400" />
-                Tender Publication Velocity (30-Day Window)
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Verified daily publications from 01 Dec 2026 through 31 Dec 2026
-              </p>
-            </div>
-            <span className="rounded-full bg-[#EAF2FB] border border-[#DCE6F4] px-2.5 py-0.5 text-[11px] font-semibold text-[#002046] dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300">
-              Pure SQL
-            </span>
-          </div>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={data.activity_series} margin={{ top: 6, right: 12, left: -20, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="cbNavyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#002046" stopOpacity={0.22} />
-                    <stop offset="100%" stopColor="#002046" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E4EEFA" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} minTickGap={18} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '12px',
-                    border: '1px solid #DCE6F4',
-                    fontSize: '12px',
-                    boxShadow: '0 8px 24px -8px rgba(0,32,70,0.16)',
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="published"
-                  name="Tenders Published"
-                  stroke="#002046"
-                  strokeWidth={2.2}
-                  fill="url(#cbNavyGrad)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-
-        <Card className="p-5">
-          <div className="mb-4">
-            <h2 className="text-sm font-bold text-[#002046] dark:text-white">Active Tenders by State</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Geographic footprint across India</p>
-          </div>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data.state_distribution.slice(0, 7)}
-                layout="vertical"
-                margin={{ top: 0, right: 16, left: 4, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E4EEFA" horizontal={false} />
-                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11, fill: '#475569' }} tickLine={false} axisLine={false} />
-                <YAxis
-                  type="category"
-                  dataKey="state"
-                  width={108}
-                  tick={{ fontSize: 11, fill: '#243A61' }}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #DCE6F4', fontSize: '12px' }} />
-                <Bar dataKey="count" name="Active Tenders" fill="#243A61" radius={[0, 6, 6, 0]} barSize={16} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </Card>
-      </div>
-
-      {/* Sector Opportunities Grid */}
-      <Card className="p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-sm font-bold text-[#002046] dark:text-white">Sector-Wise Opportunities</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Click any sector to jump straight into pre-filtered active tenders
-            </p>
-          </div>
-          <Button variant="ghost" size="sm" onClick={() => onExploreWithFilter({ status: 'open' })}>
-            Browse all sectors
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {data.sector_distribution.slice(0, 8).map((s) => {
-            const max = data.sector_distribution[0]?.count || 1;
-            const pct = Math.max(10, Math.round((s.count / max) * 100));
-            return (
-              <button
-                key={s.sector}
-                onClick={() => onExploreWithFilter({ sector: s.sector, status: 'open' })}
-                className="text-left rounded-xl border border-[#DCE6F4] bg-[#F3F7FC]/55 p-3.5 hover:bg-white hover:border-[#002046]/30 hover:shadow-sm dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-blue-800 transition-all cursor-pointer group"
-              >
-                <div className="flex items-center justify-between text-xs mb-2">
-                  <span className="font-semibold text-[#0D1B33] dark:text-slate-200 truncate">{s.sector}</span>
-                  <span className="font-mono font-bold tabular-nums text-[#002046] dark:text-blue-300 ml-2">
-                    {s.count}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-[#DCE6F4]/80 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#002046] dark:bg-blue-500 group-hover:bg-blue-600 transition-colors"
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </Card>
-
-      {/* Recent Active Tenders Table */}
-      <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#DCE6F4] px-5 py-4 dark:border-slate-800">
-          <div>
-            <h2 className="text-sm font-bold text-[#002046] dark:text-white">Latest Active Opportunities</h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Click any row to inspect notice details, upload NIT PDFs, or score fitment
-            </p>
-          </div>
-          <Button variant="secondary" size="sm" onClick={() => onExploreWithFilter({ status: 'open' })}>
-            View all {data.total_active_tenders}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#DCE6F4] bg-[#F3F7FC]/80 text-[11px] font-semibold uppercase tracking-wider text-[#243A61] dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
-              <tr>
-                <th className="px-5 py-3">Tender / Reference</th>
-                <th className="px-4 py-3">Issuing Agency &amp; State</th>
-                <th className="px-4 py-3">Published</th>
-                <th className="px-4 py-3">Submission Deadline</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3 text-right">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#EAF2FB] dark:divide-slate-800/80">
-              {data.recent_tenders.map((t) => (
-                <tr
-                  key={t.id}
-                  onClick={() => onSelectTender(t.id)}
-                  className="hover:bg-[#F3F7FC]/90 dark:hover:bg-slate-800/40 cursor-pointer transition-colors"
-                >
-                  <td className="px-5 py-3.5 max-w-md">
-                    <div className="font-mono text-[11px] font-semibold text-[#002046] dark:text-blue-400">
-                      {t.tender_id}
+            <div className="divide-y divide-[#EFEDE7] dark:divide-[#1D2027]">
+              {data.sources.map((src) => {
+                const badge = sourceModeLabel(src.integration_mode);
+                return (
+                  <div key={src.code} className="px-5 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <a
+                        href={src.portal_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-[#141517] hover:text-[#0F4C3A] dark:text-[#F3F2EE] dark:hover:text-emerald-400 inline-flex items-center gap-1 truncate max-w-full"
+                      >
+                        <span className="truncate">{src.name.split('(')[0].trim()}</span>
+                        <ExternalLink className="h-2.5 w-2.5 shrink-0 text-[#888B93]" />
+                      </a>
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <span className={cn('rounded border px-1.5 py-0 text-[9px] font-medium', badge.tone)}>
+                          {badge.label}
+                        </span>
+                      </div>
                     </div>
-                    <div className="mt-0.5 font-medium text-[#0D1B33] dark:text-slate-100 line-clamp-1">{t.title}</div>
-                  </td>
-                  <td className="px-4 py-3.5 max-w-[230px]">
-                    <div className="font-medium text-[#0D1B33] dark:text-slate-200 truncate">{t.organisation}</div>
-                    <div className="text-[11px] text-slate-500">
-                      {t.state} · {t.sector}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">
-                    {formatDate(t.published_date)}
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap tabular-nums">
-                    <div className="font-semibold text-[#0D1B33] dark:text-slate-100">{formatDate(t.closing_date)}</div>
-                    <div className="text-[11px] font-medium text-[#7C4A03] dark:text-amber-400">
-                      {formatRelativeDeadline(t.closing_date)}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3.5 whitespace-nowrap text-[#243A61] dark:text-slate-300 font-medium">
-                    {t.source_code === 'tntenders' ? 'TN e-Procurement' : 'World Bank India'}
-                  </td>
-                  <td className="px-4 py-3.5 text-right">
-                    <StatusBadge status={t.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
-
-      {/* Official Data Sources & Compliance Matrix */}
-      <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-[#DCE6F4] px-5 py-4 dark:border-slate-800">
-          <div>
-            <h2 className="text-sm font-bold text-[#002046] dark:text-white flex items-center gap-2">
-              <Database className="h-4 w-4 text-[#002046] dark:text-blue-400" />
-              Official Indian Portal Connectors &amp; Compliance Registry
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              Full source provenance respecting robots.txt, CAPTCHA controls, and official API policies
-            </p>
-          </div>
-        </div>
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-px bg-[#DCE6F4]/70 dark:bg-slate-800">
-          {data.sources.map((src) => {
-            const badge = sourceModeLabel(src.integration_mode);
-            return (
-              <div key={src.code} className="bg-white p-4.5 dark:bg-[#0F172A] flex flex-col justify-between gap-3 hover:bg-[#F3F7FC]/40 transition-colors">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={cn('rounded-full border px-2 py-0.5 text-[10px] font-semibold', badge.tone)}>
-                      {badge.label}
-                    </span>
-                    <span className="text-[11px] font-mono font-bold tabular-nums text-[#002046] dark:text-slate-300">
-                      {src.record_count} recs
+                    <span className="font-mono text-[11px] tabular-nums text-[#5C5F66] dark:text-[#9A9EA8] shrink-0">
+                      {src.record_count}
                     </span>
                   </div>
-                  <h3 className="mt-2.5 text-xs font-bold text-[#0D1B33] dark:text-white leading-snug">
-                    {src.name}
-                  </h3>
-                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
-                    {src.robots_policy}
-                  </p>
-                </div>
-                <a
-                  href={src.portal_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#002046] hover:text-blue-600 dark:text-blue-400"
-                >
-                  Official portal
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+            <div className="px-5 py-2.5 bg-[#FBFBF9] dark:bg-[#14161B] border-t border-[#E3E0D7] dark:border-[#22252D] text-[10px] text-[#888B93] flex items-center gap-1.5">
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>Honours robots.txt (IREPS) &amp; CAPTCHA gates across all Indian portals.</span>
+            </div>
+          </Card>
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

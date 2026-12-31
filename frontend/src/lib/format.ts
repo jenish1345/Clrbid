@@ -10,15 +10,21 @@ export function formatDate(iso?: string | null, includeTime = false): string {
   });
 }
 
-export function formatRelativeDeadline(closingIso?: string | null, refDateIso = '2026-12-31'): string {
-  if (!closingIso) return 'Deadline N/A';
+export function daysUntilDeadline(closingIso?: string | null, refDateIso = '2026-12-31'): number | null {
+  if (!closingIso) return null;
   const close = new Date(closingIso);
   const ref = new Date(`${refDateIso}T00:00:00`);
-  const diffDays = Math.ceil((close.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+  if (Number.isNaN(close.getTime())) return null;
+  return Math.ceil((close.getTime() - ref.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+export function formatRelativeDeadline(closingIso?: string | null, refDateIso = '2026-12-31'): string {
+  const diffDays = daysUntilDeadline(closingIso, refDateIso);
+  if (diffDays === null) return 'Deadline N/A';
   if (diffDays < 0) return `Closed ${Math.abs(diffDays)}d ago`;
   if (diffDays === 0) return 'Closes today';
   if (diffDays === 1) return 'Closes tomorrow';
-  return `${diffDays}d remaining`;
+  return `${diffDays}d left`;
 }
 
 /**
@@ -37,38 +43,38 @@ export function statusMeta(status: string): { label: string; className: string; 
     case 'closing_soon':
       return {
         label: 'Closing Soon',
-        className: 'bg-[#FBF1D8] text-[#7C4A03] border-[#F0DCA8] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
-        dot: 'bg-amber-500',
+        className: 'bg-[#FEF5E7] text-[#9A4708] border-[#F3D9B1] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60',
+        dot: 'bg-[#B45309]',
       };
     case 'active':
       return {
         label: 'Active',
-        className: 'bg-[#E2F3EA] text-[#0D5B37] border-[#BDE5CF] dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
-        dot: 'bg-emerald-600',
+        className: 'bg-[#EAF3F0] text-[#0F4C3A] border-[#C2DFD5] dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60',
+        dot: 'bg-[#0F4C3A] dark:bg-emerald-400',
       };
     case 'expired':
       return {
         label: 'Closed',
-        className: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700',
-        dot: 'bg-slate-400',
+        className: 'bg-[#EFEDE7] text-[#5C5F66] border-[#DFDCD2] dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700',
+        dot: 'bg-[#888B93]',
       };
     case 'awarded':
       return {
         label: 'Awarded',
-        className: 'bg-[#E4EEFA] text-[#002046] border-[#C5DAF5] dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/60',
-        dot: 'bg-[#002046] dark:bg-blue-400',
+        className: 'bg-[#EEF2F6] text-[#1E3A5F] border-[#CFD9E5] dark:bg-slate-800 dark:text-sky-300 dark:border-slate-700',
+        dot: 'bg-[#1E3A5F] dark:bg-sky-400',
       };
     case 'cancelled':
       return {
         label: 'Cancelled',
-        className: 'bg-rose-50 text-rose-800 border-rose-200/80 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
-        dot: 'bg-rose-500',
+        className: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/60',
+        dot: 'bg-rose-600',
       };
     default:
       return {
         label: status.replace(/_/g, ' '),
-        className: 'bg-[#EAF2FB] text-[#243A61] border-[#DCE6F4] dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-        dot: 'bg-[#243A61]',
+        className: 'bg-[#EFEDE7] text-[#5C5F66] border-[#E3E0D7] dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
+        dot: 'bg-[#888B93]',
       };
   }
 }
@@ -76,16 +82,16 @@ export function statusMeta(status: string): { label: string; className: string; 
 export function sourceModeLabel(mode: string): { label: string; tone: string } {
   switch (mode) {
     case 'live_api':
-      return { label: 'Live API', tone: 'bg-[#E2F3EA] text-[#0D5B37] border-[#BDE5CF] dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800' };
+      return { label: 'Live API', tone: 'bg-[#EAF3F0] text-[#0F4C3A] border-[#C2DFD5] dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800' };
     case 'verified_snapshot':
-      return { label: 'Verified Snapshot', tone: 'bg-[#E4EEFA] text-[#002046] border-[#C5DAF5] dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800' };
+      return { label: 'Verified Snapshot', tone: 'bg-[#EEF2F6] text-[#1E3A5F] border-[#CFD9E5] dark:bg-slate-800 dark:text-sky-300 dark:border-slate-700' };
     case 'partial':
-      return { label: 'Partial Feed', tone: 'bg-[#FBF1D8] text-[#7C4A03] border-[#F0DCA8] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800' };
+      return { label: 'Partial Feed', tone: 'bg-[#FEF5E7] text-[#9A4708] border-[#F3D9B1] dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800' };
     case 'robots_restricted':
-      return { label: 'robots.txt Policy', tone: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' };
+      return { label: 'robots.txt Policy', tone: 'bg-[#EFEDE7] text-[#5C5F66] border-[#DFDCD2] dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700' };
     case 'captcha_gated':
-      return { label: 'CAPTCHA Gated', tone: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' };
+      return { label: 'CAPTCHA Gated', tone: 'bg-[#EFEDE7] text-[#5C5F66] border-[#DFDCD2] dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700' };
     default:
-      return { label: 'Official Link', tone: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700' };
+      return { label: 'Official Link', tone: 'bg-[#EFEDE7] text-[#5C5F66] border-[#DFDCD2] dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700' };
   }
 }
